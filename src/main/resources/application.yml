@@ -1,0 +1,124 @@
+server:
+  address: ${PAYGATE_BIND_ADDRESS:127.0.0.1}
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: paygate
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/paygate}
+    username: ${DATABASE_USERNAME:paygate}
+    password: ${DATABASE_PASSWORD:paygate}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # schema is owned by Flyway (db/migration), Hibernate only checks it
+  flyway:
+    enabled: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true  # broker drops producer retries that would duplicate a record
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000        # fail fast when Kafka is down (payment goes PENDING_RETRY)
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+      observation-enabled: true   # trace context travels in Kafka headers: HTTP -> producer -> consumer
+    template:
+      observation-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${PAYGATE_MANAGEMENT_ENDPOINTS:health,info}
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: ${PAYGATE_HEALTH_DETAILS:never}
+  health:
+    circuitbreakers:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${APP_ENVIRONMENT:local}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+      export:
+        enabled: ${ZIPKIN_ENABLED:false}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      bankAdapter:
+        register-health-indicator: true
+        allow-health-indicator-to-fail: false   # an open breaker is reported, but does not fail readiness
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 2s
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.paygate.adapter.out.bank.BankUnavailableException
+  retry:
+    instances:
+      bankAdapter:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.paygate.adapter.out.bank.BankUnavailableException
+        ignore-exceptions:
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+
+paygate:
+  kafka:
+    partitions: 3
+    send-timeout: 5s
+    topics:
+      requested: paygate.payments.requested
+      authorized: paygate.payments.authorized
+      settled: paygate.payments.settled
+      rejected: paygate.payments.rejected
+    consumer-groups:
+      authorizer: paygate-authorizer
+      settlement: paygate-settlement
+  bank:
+    approval-limit: 10000.00
+    mode: ${BANK_MODE:HEALTHY}
+    latency: 0ms
+  recovery:
+    enabled: true
+    stale-after: 30s
+    batch-size: 100
+    initial-delay: 15s
+    fixed-delay: 15s
+  simulation:
+    enabled: ${PAYGATE_SIMULATION_ENABLED:false}

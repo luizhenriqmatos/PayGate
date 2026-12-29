@@ -1,0 +1,22 @@
+apiVersion: 1
+
+datasources:
+  - name: PayGate Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # Exemplars carry the trace_id of a real request; clicking one opens the trace in Zipkin.
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: zipkin
+
+  - name: PayGate Zipkin
+    uid: zipkin
+    type: zipkin
+    access: proxy
+    url: http://zipkin:9411
+    editable: false

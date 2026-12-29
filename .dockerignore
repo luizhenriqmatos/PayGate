@@ -1,0 +1,9 @@
+target
+landing
+node_modules
+.git
+.github
+docs
+scripts
+infra
+*.md

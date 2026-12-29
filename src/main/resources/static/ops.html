@@ -1,0 +1,56 @@
+<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>PayGate · Operações</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#15283d;font:15px system-ui}header{background:#10233b;color:white}main,header div{max-width:1190px;margin:auto;padding:24px}header div,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:22px;letter-spacing:-1px}header strong b{color:#5de5c3}header span{color:#bbccdc}#signal{margin-left:auto;font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:6px 0 20px}h2{font-size:17px;margin:0 0 14px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}section,article{background:white;border:1px solid #dfe6ef;border-radius:14px;padding:19px;min-width:0}section{margin-top:16px}article{font-size:13px;color:#475c74}article b{display:block;font-size:30px;color:#15283d;margin-top:8px;font-variant-numeric:tabular-nums}article:nth-child(2) b,.SETTLED{color:#087456}article:last-child b,.PENDING_RETRY{color:#975000}button,input{font:inherit;border-radius:8px;border:1px solid #c8d2df;background:white;padding:10px 13px;color:inherit}input{width:120px}button{cursor:pointer;font-weight:600;font-size:14px}button:disabled{opacity:.5;cursor:default}button:hover:enabled{border-color:#17755e}#create{background:#086d59;color:white}#down,.REJECTED{color:#b33532}output{display:block;margin-top:14px;overflow-wrap:anywhere;color:#415774}.scroll{overflow:auto;max-height:410px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px;text-align:left}td,th{padding:12px;border-bottom:1px solid #e6edf4}th{position:sticky;top:0;background:#f5f7fb;color:#51647b}td:first-child,td:last-child{font:13px monospace}#bank{margin-left:auto}small{color:#556980}@media(max-width:720px){.cards{grid-template-columns:1fr 1fr;gap:8px}main,header div{padding:14px}section,article{padding:14px}#bank,#signal{margin:0;width:100%}h1{font-size:25px}}
+</style>
+<header><div><strong>Pay<b>Gate</b></strong><span>Banco simulado</span><span id="signal" role="status">Conectando…</span></div></header>
+<main><h1>Operações de pagamento</h1>
+<div class="cards"><article>Pagamentos<b id="total">—</b></article><article>Liquidados<b id="settled">—</b></article><article>Rejeitados<b id="rejected">—</b></article><article>Eventos pendentes<b id="pending">—</b></article></div>
+<section><div class="row"><h2>Simulação</h2><strong id="bank">—</strong></div>
+<div class="row"><label>R$ <input id="amount" type="number" value="249.90" step=".01" min=".01" max="99999999" required></label><button id="create">Criar pagamento</button><button id="repeat" disabled>Reenviar último</button><button id="down">Parar banco</button><button id="up">Restaurar banco</button><button id="lose">Perder próxima resposta de aprovação</button></div>
+<output id="result">O reenvio usa a mesma chave e o mesmo valor do último pedido desta página.</output></section>
+<section><h2>Últimos pagamentos</h2><div class="scroll"><table><thead><tr><th>Pagamento</th><th>Valor</th><th>Estado</th><th>Aprovações</th><th>Motivo</th><th>Trace ID</th></tr></thead><tbody id="payments"></tbody></table></div></section>
+<section><h2>Histórico de eventos · Outbox</h2><div class="scroll"><table><thead><tr><th>Pagamento</th><th>Evento</th><th>Envio</th><th>Tentativas</th><th>Offset</th><th>Evento ID</th></tr></thead><tbody id="events"></tbody></table></div></section>
+<p><small>Até 40 registros por tabela · Atualização a cada 2 s · Controles do banco válidos para esta instância.</small></p></main>
+<script>
+const el=id=>document.getElementById(id), base='/api/v1/', sim='simulation/';
+let last,busy=false,seq=0;
+async function api(path,method='GET',data,headers={}){
+ const r=await fetch(base+path,{method,cache:'no-store',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
+ if(!r.ok)throw Error('HTTP '+r.status+' em '+path);
+ const t=await r.text();return t?JSON.parse(t):null;
+}
+function rows(id,list,values){
+ const body=el(id);body.replaceChildren();
+ if(!list.length){const c=body.insertRow().insertCell();c.colSpan=6;c.textContent='Sem registros';return}
+ for(const item of list){const row=body.insertRow();for(const v of values(item)){const c=row.insertCell();c.textContent=v??'—';if(v===item.status&&v)c.className=v}}
+}
+async function refresh(){
+ const n=++seq;
+ try{
+ const [d,b]=await Promise.all([api(sim+'operations'),api(sim+'bank')]);if(n!==seq)return;
+ for(const k of ['total','settled','rejected','pending'])el(k).textContent=d.totals[k];
+ el('bank').textContent='Banco '+b.mode+' · Circuit breaker '+b.circuitBreakerState;
+ rows('payments',d.payments,p=>[p.id,Number(p.amount).toLocaleString('pt-BR',{style:'currency',currency:p.currency}),p.status,p.approvals,p.failure_reason,p.trace_id]);
+ rows('events',d.events,e=>[e.payment_id,e.kind,e.sent?'Confirmado':'Pendente',e.attempts,e.broker_offset,e.event_id]);
+ el('signal').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');
+ }catch(e){if(n===seq)el('signal').textContent='Dados desatualizados · '+e.message}
+}
+async function act(id){
+ if(busy)return;
+ if(id==='create'&&!el('amount').reportValidity())return;
+ busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+ let msg;
+ if(id==='create'||id==='repeat'){
+ if(id==='create')last={key:crypto.randomUUID(),body:{amount:Number(el('amount').value),currency:'BRL'}};
+ const p=await api('payments','POST',last.body,{'Idempotency-Key':last.key});
+ msg=(p.replayed?'Reenvio reconhecido':'Pagamento aceito')+' · '+p.paymentId+' · '+p.status;
+ }else if(id==='lose'){await api(sim+'lost-reply','POST',{});msg='A próxima aprovação perderá a resposta. Crie um pagamento e confira a coluna Aprovações.'}
+ else{const b=await api(sim+'bank','PUT',{mode:id==='down'?'DOWN':'HEALTHY'});msg='Banco '+b.mode+' · A recuperação de pendências é automática.'}
+ el('result').textContent=msg;
+ }catch(e){el('result').textContent=e.message+' · Em caso de dúvida, reenvie com a mesma chave.'}
+ finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=b.id==='repeat'&&!last);refresh()}
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>act(b.id));
+async function poll(){await refresh();setTimeout(poll,2000)}poll();
+</script></html>
