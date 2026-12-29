@@ -1,0 +1,56 @@
+### PayGate — requests for VS Code "REST Client" or IntelliJ HTTP Client
+@api = http://localhost:8080
+# Change the key (demo-002, demo-003...) to create a new payment; keep it to see the replay.
+@key = demo-001
+
+### 1. Create a payment (202 Accepted)
+POST {{api}}/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{ "amount": 249.90, "currency": "BRL" }
+
+### 2. Same key, same body again (200 OK + Idempotent-Replayed: true)
+POST {{api}}/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{ "amount": 249.90, "currency": "BRL" }
+
+### 3. Same key, different amount (409 Conflict)
+POST {{api}}/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{ "amount": 1.00, "currency": "BRL" }
+
+### 4. Read a payment (replace the id with one returned above)
+GET {{api}}/api/v1/payments/pay_7f3a2c91c
+
+### 5. Above the bank limit -> REJECTED (LIMIT_EXCEEDED)
+POST {{api}}/api/v1/payments
+Content-Type: application/json
+Idempotency-Key: big-001
+
+{ "amount": 25000.00, "currency": "BRL" }
+
+### 6. Take the simulated bank down
+PUT {{api}}/api/v1/simulation/bank
+Content-Type: application/json
+
+{ "mode": "DOWN" }
+
+### 7. Bank and circuit breaker state
+GET {{api}}/api/v1/simulation/bank
+
+### 8. Bring the bank back
+PUT {{api}}/api/v1/simulation/bank
+Content-Type: application/json
+
+{ "mode": "HEALTHY", "latencyMs": 0 }
+
+### 9. Health (database + circuit breaker)
+GET {{api}}/actuator/health
+
+### 10. Prometheus scrape
+GET {{api}}/actuator/prometheus

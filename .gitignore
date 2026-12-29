@@ -1,0 +1,29 @@
+# Maven
+target/
+
+# Landing page
+landing/node_modules/
+landing/dist/
+landing/.vite/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local env
+.env
+
+# Never publish local tooling, demo exports or credentials
+.local/
+demo/
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.dump
+*.db
+*.log
