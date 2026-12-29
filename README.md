@@ -1,13 +1,31 @@
 # PayGate
 
-PayGate — API de Processamento de Pagamentos de Alta Disponibilidade
+**Payment processing prototype · Java / Spring Boot**
 
-O PayGate é um microsserviço de pagamentos que construí para resolver os problemas que mais importam quando dinheiro está em jogo: não cobrar duas vezes, não perder transações e continuar funcionando quando um sistema externo falha.
+PayGate is an engineering study of reliable payment workflows. It explores how to prevent duplicate processing, preserve transaction state and recover from dependency failures.
 
-Feito em Java 21 e Spring Boot com arquitetura hexagonal. As regras de negócio ficam isoladas da infraestrutura. Cada pagamento passa por autorização e liquidação de forma assíncrona via Apache Kafka, com idempotência tanto na API quanto nos consumidores. Se o banco cai, o circuit breaker do Resilience4j isola a falha, os pagamentos ficam aguardando e são concluídos automaticamente quando o banco volta. Num teste com 580 transações e o banco fora do ar no meio do caminho, todas foram liquidadas, sem perdas nem duplicidades.
+## Design
 
-Cada pagamento pode ser rastreado de ponta a ponta por um TraceID no Grafana e no Zipkin, com métricas no Prometheus. A qualidade é garantida por 115 testes automatizados, incluindo integração com PostgreSQL e Kafka reais via Testcontainers, com 97% de cobertura de código.
+The prototype explores:
 
-O banco é simulado; o próximo passo é integrar um provedor Pix real em ambiente de sandbox.
+- Java 21 and Spring Boot with hexagonal architecture.
+- Asynchronous payment authorization and settlement using Apache Kafka.
+- Idempotency at request and consumer boundaries.
+- PostgreSQL with Flyway migrations.
+- Fault isolation and recovery with Resilience4j.
+- Traceability and metrics using observability tooling.
+- Automated unit and integration testing, including Testcontainers.
 
-🔗 https://paygate-luiz.netlify.app
+## Current status
+
+This public repository currently contains design documentation. A local source archive exists, but source publication and reproducible CI results are pending review. Historical benchmark and code-coverage figures are not independently reproducible from this repository, so they are not presented as verified results.
+
+PayGate uses a simulated payment provider. It is not a payment service in production and is not connected to real financial transactions.
+
+**Next milestone:** review the source and configuration, publish a safe reproducible example, execute the unit and integration suite, and document the results with the exact commit and test environment.
+
+## Português
+
+Protótipo de engenharia de pagamentos, com foco em idempotência, resiliência e observabilidade. A proposta técnica está documentada; publicação do código e resultados reproduzíveis ainda estão pendentes. O processamento é simulado.
+
+[Developer profile](https://github.com/luizhenriqmatos)
