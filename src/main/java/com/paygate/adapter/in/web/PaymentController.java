@@ -62,7 +62,9 @@ class PaymentController {
     }
 
     @GetMapping("/{paymentId}")
-    PaymentResponse get(@PathVariable String paymentId) {
+    PaymentResponse get(@PathVariable
+                        @Pattern(regexp = "^[A-Za-z0-9_.:-]{3,64}$", message = "must be 3-64 chars of letters, digits, _ . : -")
+                        String paymentId) {
         return PaymentResponse.of(getPayment.get(paymentId));
     }
 }

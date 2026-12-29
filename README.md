@@ -18,7 +18,7 @@ is simulated. No real funds, payment credentials or production traffic are invol
 ## Run the local demonstration
 
 Requires Docker with Compose and Node.js 22+ in an isolated development environment.
-The Compose configuration maps services to loopback only. Do not expose them to the internet.
+The Compose configuration maps services to loopback only and explicitly enables simulation controls and observability for the local demo. Direct application startup binds to loopback by default, keeps demo controls disabled and exposes only basic health/info. Do not expose this prototype to the internet.
 
 ~~~bash
 docker compose up -d --build --wait

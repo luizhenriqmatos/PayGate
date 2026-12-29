@@ -159,6 +159,16 @@ class PaymentControllerTest {
     }
 
     @Test
+    void malformedReadIdsAreRejectedBeforeRepositoryLookup() throws Exception {
+        for (String badId : new String[]{"x", "invalid!id", "x".repeat(65)}) {
+            mvc.perform(get("/api/v1/payments/{id}", badId))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.type").value("https://paygate.dev/problems/validation-error"));
+        }
+        verifyNoInteractions(getPayment);
+    }
+
+    @Test
     void unknownPaymentIsNotFound() throws Exception {
         when(getPayment.get("nope")).thenThrow(new PaymentNotFoundException("nope"));
 

@@ -60,6 +60,11 @@ services:
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-paygate}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       APP_ENVIRONMENT: docker
+      # Local demo is an explicit opt-in; all host port bindings remain loopback-only.
+      PAYGATE_BIND_ADDRESS: "0.0.0.0"
+      PAYGATE_SIMULATION_ENABLED: "true"
+      PAYGATE_MANAGEMENT_ENDPOINTS: "health,info,prometheus,metrics,circuitbreakers,circuitbreakerevents"
+      PAYGATE_HEALTH_DETAILS: "always"
       ZIPKIN_ENABLED: "true"
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
     ports:

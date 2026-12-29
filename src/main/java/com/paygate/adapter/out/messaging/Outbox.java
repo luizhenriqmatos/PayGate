@@ -3,6 +3,7 @@ package com.paygate.adapter.out.messaging;
 import com.paygate.application.port.out.*;
 import com.paygate.domain.model.*;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 @Primary
 public class Outbox implements PaymentCommit, PaymentEventPublisher {
+    private static final Logger log = LoggerFactory.getLogger(Outbox.class);
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
     private final PaymentEventCodec codec;
@@ -67,7 +69,7 @@ public class Outbox implements PaymentCommit, PaymentEventPublisher {
                     available_at=now()+interval '1 second' * power(2,least(attempts,6))
                     where event_id=?
                     """, id);
-                LoggerFactory.getLogger(Outbox.class).warn("Deferred event {}", id, failure);
+                log.warn("Deferred event {}", id, failure);
                 return null;
             }
             db.update("update payment_outbox set sent_at=now(),broker_offset=?,attempts=attempts+1 where event_id=?",
@@ -80,8 +82,17 @@ public class Outbox implements PaymentCommit, PaymentEventPublisher {
     public void drain() {
         var ids = db.queryForList("""
                 select event_id from payment_outbox where sent_at is null and available_at<=now()
-                order by available_at limit 25
+                order by available_at, event_id limit 25
                 """, String.class);
-        for (String id : ids) deliver(id);
+        for (String id : ids) {
+            try {
+                deliver(id);
+            } catch (RuntimeException failure) {
+                // Each deliver() has its own transaction. A row/transaction failure
+                // must not prevent later eligible events in this batch from running.
+                // No acknowledgement is fabricated; the failed row remains retryable.
+                log.warn("Outbox transaction failed for event {}", id, failure);
+            }
+        }
     }
 }

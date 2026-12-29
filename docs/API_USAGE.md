@@ -87,7 +87,7 @@ Reenviar exatamente o mesmo pedido com a mesma chave devolve `200 OK` com o head
 
 ## 5. Simular queda do banco
 
-Este endpoint existe só para demonstração e testes (desligue com `paygate.simulation.enabled=false`).
+Este endpoint existe só para demonstração e testes. Está desabilitado por padrão (inclusive se a propriedade estiver ausente); o Compose local faz opt-in explícito. O limite aceito de latência artificial é de 0 a 5000 ms, para evitar bloqueios indefinidos.
 
 ```bash
 # derrubar
@@ -153,7 +153,7 @@ docker exec -it paygate-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ```bash
 docker compose up -d postgres kafka     # só as dependências
-mvn spring-boot:run
+mvn spring-boot:run   # localhost, controles de simulação desabilitados
 ```
 
 ## 10. Landing page
@@ -163,5 +163,7 @@ cd landing
 npm install
 npm run dev        # http://localhost:3000
 ```
+
+Para testar os controles em uma execução direta isolada, configure explicitamente `PAYGATE_SIMULATION_ENABLED=true`; o Compose local já o faz, além da observabilidade. Não use essa opção em hosts públicos.
 
 O "Kafka transaction lab" da landing page é uma animação no navegador: não chama a API, não envia pagamentos e não apresenta métricas medidas.

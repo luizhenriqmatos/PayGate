@@ -46,6 +46,9 @@ import static org.awaitility.Awaitility.await;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "paygate.recovery.enabled=false",
+        "paygate.simulation.enabled=true",
+        "management.endpoint.health.show-details=always",
+        "management.endpoints.web.exposure.include=health,info,prometheus,metrics,circuitbreakers,circuitbreakerevents",
         "paygate.recovery.stale-after=0s",
         "paygate.kafka.partitions=1",
         "resilience4j.circuitbreaker.instances.bankAdapter.wait-duration-in-open-state=1s",

@@ -1,4 +1,5 @@
 server:
+  address: ${PAYGATE_BIND_ADDRESS:127.0.0.1}
   port: 8080
   shutdown: graceful
 
@@ -43,12 +44,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,metrics,circuitbreakers,circuitbreakerevents
+        include: ${PAYGATE_MANAGEMENT_ENDPOINTS:health,info}
   endpoint:
     health:
       probes:
         enabled: true
-      show-details: always
+      show-details: ${PAYGATE_HEALTH_DETAILS:never}
   health:
     circuitbreakers:
       enabled: true
@@ -120,4 +121,4 @@ paygate:
     initial-delay: 15s
     fixed-delay: 15s
   simulation:
-    enabled: true
+    enabled: ${PAYGATE_SIMULATION_ENABLED:false}

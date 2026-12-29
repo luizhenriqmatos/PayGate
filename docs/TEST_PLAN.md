@@ -21,6 +21,13 @@ fictitious. Run on an isolated local machine or on the repository CI runner.
 After the local E2E run, use docker compose down. Do not remove other projects'
 containers or volumes; down -v is only for a dedicated disposable environment.
 
+## Defensive regression checks
+
+- Demo endpoints require explicit opt-in; invalid or excessive artificial latency is rejected before changing state.
+- Concurrent partial configuration changes preserve both mode and latency.
+- Malformed GET identifiers fail validation before invoking lookup.
+- A failed outbox transaction does not prevent the next eligible event from being tried; no acknowledgement is fabricated.
+
 ## Integration cases in source
 
 - PaymentLifecycleIT: lifecycle events, rejection, IDs and request validation.
